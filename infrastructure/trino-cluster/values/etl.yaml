@@ -1,0 +1,6 @@
+# Cluster "etl": scheduled / batch workloads. Gateway routing group "etl"
+# (selected by the routing rules in trino-gateway/routing-rules.yaml).
+server:
+  node:
+    environment: etl
+  workers: 1

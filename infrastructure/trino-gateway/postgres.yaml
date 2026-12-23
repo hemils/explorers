@@ -1,0 +1,86 @@
+# PostgreSQL backing store for Trino Gateway: backend registry, routing
+# state and (optionally) query history. Gateway runs its own Flyway migrations
+# on startup, so an empty database is all it needs.
+#
+# Credentials come from the Secret "trino-gateway-db" (keys POSTGRES_USER,
+# POSTGRES_PASSWORD, POSTGRES_DB), which install.sh creates once with a
+# random password. Point Gateway at a managed database (RDS, Cloud SQL, Azure
+# Database for PostgreSQL) instead of this StatefulSet outside local setups.
+apiVersion: v1
+kind: Service
+metadata:
+  name: trino-gateway-postgres
+  labels:
+    app.kubernetes.io/name: trino-gateway-postgres
+    app.kubernetes.io/part-of: trino-gateway
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: trino-gateway-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: trino-gateway-postgres
+  labels:
+    app.kubernetes.io/name: trino-gateway-postgres
+    app.kubernetes.io/part-of: trino-gateway
+spec:
+  serviceName: trino-gateway-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: trino-gateway-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: trino-gateway-postgres
+        app.kubernetes.io/part-of: trino-gateway
+    spec:
+      securityContext:
+        fsGroup: 999
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: trino-gateway-db
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

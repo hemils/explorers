@@ -1,0 +1,59 @@
+# Values shared by every Trino cluster (Helm chart trino/trino).
+# Cluster-specific overrides live next to this file in <cluster>.yaml and are
+# applied after it, so anything set there wins.
+
+image:
+  tag: "480"
+
+server:
+  workers: 1
+  config:
+    query:
+      # Cluster-wide memory cap per query; keep it within the workers' heap.
+      maxMemory: "2GB"
+
+additionalConfigProperties:
+  # Trust the X-Forwarded-* headers set by Trino Gateway so that the nextUri
+  # links Trino returns point back at the Gateway, not at the coordinator Pod.
+  - http-server.process-forwarded=true
+
+catalogs:
+  tpch: |
+    connector.name=tpch
+    tpch.splits-per-node=4
+  tpcds: |
+    connector.name=tpcds
+    tpcds.splits-per-node=4
+  memory: |
+    connector.name=memory
+    memory.max-data-per-node=128MB
+
+# Sized for a laptop / kind cluster. The JVM heap is set explicitly and kept
+# below the container memory limit; the chart default (8G) would not fit.
+coordinator:
+  jvm:
+    maxHeapSize: "2G"
+  config:
+    query:
+      maxMemoryPerNode: "512MB"
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2560Mi
+    limits:
+      cpu: "2"
+      memory: 2560Mi
+
+worker:
+  jvm:
+    maxHeapSize: "2G"
+  config:
+    query:
+      maxMemoryPerNode: "1GB"
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2560Mi
+    limits:
+      cpu: "2"
+      memory: 2560Mi

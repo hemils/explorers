@@ -1,0 +1,69 @@
+# Values for the official Trino Gateway Helm chart (trino/trino-gateway).
+# The chart renders everything under `config` into the Gateway's config.yaml.
+
+replicaCount: 1
+
+# Database credentials are injected as environment variables from the
+# trino-gateway-db Secret and referenced below with ${ENV:...}, so no password
+# is stored in this file, in the chart's config Secret or in the Helm release.
+envFrom:
+  - secretRef:
+      name: trino-gateway-db
+
+config:
+  serverConfig:
+    node.environment: explorers
+    http-server.http.enabled: true
+    http-server.http.port: 8080
+    # Honour X-Forwarded-* from an ingress / load balancer in front of Gateway.
+    http-server.process-forwarded: true
+
+  dataStore:
+    jdbcUrl: jdbc:postgresql://trino-gateway-postgres:5432/${ENV:POSTGRES_DB}
+    user: ${ENV:POSTGRES_USER}
+    password: ${ENV:POSTGRES_PASSWORD}
+    driver: org.postgresql.Driver
+    queryHistoryEnabled: true
+
+  # Poll each backend coordinator's /v1/info; only healthy backends get traffic.
+  clusterStatsConfiguration:
+    monitorType: INFO_API
+  monitor:
+    taskDelay: 10s
+
+  routing:
+    # Queries that match no routing rule go to this routing group.
+    defaultRoutingGroup: adhoc
+
+  # File-based routing rules, mounted from the trino-gateway-routing-rules
+  # ConfigMap (see routing-rules.yaml). install.sh rolls the Gateway Pod
+  # whenever that file changes.
+  routingRules:
+    rulesEngineEnabled: true
+    rulesType: FILE
+    rulesConfigPath: /etc/trino-gateway/rules/routing-rules.yaml
+
+volumes:
+  - name: routing-rules
+    configMap:
+      name: trino-gateway-routing-rules
+
+volumeMounts:
+  - name: routing-rules
+    mountPath: /etc/trino-gateway/rules
+    readOnly: true
+
+service:
+  type: ClusterIP
+  ports:
+    - protocol: TCP
+      name: gateway
+
+# The JVM uses 80% of the memory limit (see the chart's `command`).
+resources:
+  requests:
+    cpu: 250m
+    memory: 1Gi
+  limits:
+    cpu: "1"
+    memory: 1Gi

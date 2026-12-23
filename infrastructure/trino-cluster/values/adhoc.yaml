@@ -1,0 +1,6 @@
+# Cluster "adhoc": interactive / BI queries. Gateway routing group "adhoc"
+# (the default group, used when no routing rule matches).
+server:
+  node:
+    environment: adhoc
+  workers: 1

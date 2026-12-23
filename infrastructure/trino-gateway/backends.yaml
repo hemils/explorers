@@ -1,0 +1,17 @@
+# Trino clusters that Gateway routes to: one JSON document per backend,
+# registered by register-backends-job.yaml. "routingGroup" is the group the
+# routing rules select; "proxyTo" is the cluster's coordinator Service.
+# To add a cluster, add an entry here and re-run ./install.sh.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trino-gateway-backends
+  labels:
+    app.kubernetes.io/part-of: trino-gateway
+data:
+  adhoc.json: |
+    {"name": "adhoc", "routingGroup": "adhoc", "active": true,
+     "proxyTo": "http://trino-adhoc:8080", "externalUrl": "http://trino-adhoc:8080"}
+  etl.json: |
+    {"name": "etl", "routingGroup": "etl", "active": true,
+     "proxyTo": "http://trino-etl:8080", "externalUrl": "http://trino-etl:8080"}

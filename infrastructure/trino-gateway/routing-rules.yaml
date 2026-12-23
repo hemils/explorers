@@ -1,0 +1,33 @@
+# File-based routing rules for Trino Gateway (rulesType: FILE).
+#
+# Each rule is an MVEL expression evaluated against the incoming HTTP request.
+# A matching rule sets result["routingGroup"]; Gateway then picks a healthy,
+# active backend in that group. With no match, the request goes to
+# config.routing.defaultRoutingGroup ("adhoc").
+#
+# Clients can also pick a group explicitly with the X-Trino-Routing-Group
+# header; strip that header at your ingress if users must not choose freely.
+#
+# Rules reference: https://trinodb.github.io/trino-gateway/routing-rules/
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trino-gateway-routing-rules
+  labels:
+    app.kubernetes.io/part-of: trino-gateway
+data:
+  routing-rules.yaml: |
+    ---
+    name: "etl-by-client-tag"
+    description: "Queries tagged 'etl' (trino --client-tags etl) run on the etl cluster"
+    priority: 0
+    condition: 'request.getHeader("X-Trino-Client-Tags") != null && request.getHeader("X-Trino-Client-Tags").contains("etl")'
+    actions:
+      - 'result.put("routingGroup", "etl")'
+    ---
+    name: "etl-by-source"
+    description: "Scheduler / orchestration tools run on the etl cluster"
+    priority: 1
+    condition: 'request.getHeader("X-Trino-Source") != null && (request.getHeader("X-Trino-Source").contains("airflow") || request.getHeader("X-Trino-Source").contains("dbt"))'
+    actions:
+      - 'result.put("routingGroup", "etl")'
